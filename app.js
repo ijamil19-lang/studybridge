@@ -244,6 +244,9 @@ async function loadProgrammeAdmissions(programmeId){
    return;
   }
   const today=new Date().toISOString().slice(0,10);
+  const future=records.filter(a=>a.application_deadline&&a.application_deadline>=today).sort((a,b)=>a.application_deadline<b.application_deadline?-1:1)[0];
+  const factDd=[...document.querySelectorAll('#programme-facts dt')].find(d=>d.textContent==='Application deadline')?.nextElementSibling;
+  if(factDd&&future)factDd.textContent=reportedDate(future.application_deadline)+(future.intake?' ('+future.intake+')':'');
   const current=records.filter(a=>a.status!=='closed'&&(!a.application_deadline||a.application_deadline>=today));
   const old=records.filter(a=>!current.includes(a));
   const show=[...current.slice(0,3),...old.slice(0,Math.max(0,3-current.length))];
@@ -365,6 +368,8 @@ async function setupProgrammeDetail(){
   const feeValue=r.tuition_fee!==null&&r.tuition_fee!==undefined&&Number.isFinite(fee)&&fee>0
    ?(String(r.tuition_currency||'').trim()+' '+fee.toLocaleString('en-GB',{maximumFractionDigits:2})).trim()
    :'No amount recorded';
+  detailFact(facts,'Application deadline','Check official page for deadline');
+  const deadlineFact=facts.lastElementChild?.querySelector('dd');
   detailFact(facts,'Tuition fees',feeValue);
   detailFact(facts,'Fee verification status',verification.label+'. '+verification.note);
   if(verification.source){
