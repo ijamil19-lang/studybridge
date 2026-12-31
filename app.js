@@ -6,7 +6,30 @@ const countryNames={SE:'Sweden',RO:'Romania',FI:'Finland',GB:'United Kingdom',UK
 const subjectGroups={computer:['computer','informatics','software','data science','artificial intelligence','information technology'],business:['business','management','marketing'],engineering:['engineering','technology','mechanical','electrical'],medicine:['medicine','medical','health','nursing','biomedicine'],accounting:['accounting','finance','financial'],economics:['economics','economic'],law:['law','legal'],education:['education','pedagogy','teaching'],architecture:['architecture','built environment'],arts:['art','design','music','film','dance','acting' ,'textile','ceramic','glass','photograph','illustrat','costume','animat','fashion','paint','draw','printmaking','craft','sculpt','interior','immersive media','creative media'],science:['biology','chemistry','physics','mathematics','environmental science'],social:['sociology','political science','criminology','social science']};
 const text=(o,keys)=>String(keys.map(k=>o?.[k]).find(v=>v!==undefined&&v!==null&&String(v).trim())||'');
 const country=c=>countryNames[c]||c||'Unknown country';
-const cleanURL=value=>{try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}};
+const cleanURL=value=>{
+ if(typeof value!=='string')return null;
+ let v=value.trim();
+ if(!v)return null;
+ // Repair markdown-contaminated values stored as
+ // "https://example.edu/page ([example.edu](https://example.edu/page))"
+ // which browsers percent-encode into a 404 path.
+ const embedded=v.match(/https?:\/\/[^\s)\]]+/i);
+ if(embedded&&(v.includes(' ')||v.includes('(')))v=embedded[0];
+ if(v.startsWith('//'))v='https:'+v;
+ else if(!/^[a-z][a-z0-9+.-]*:/i.test(v)){
+  // Bare domain such as www.example.edu/fees: treat as external, never as a
+  // path on uniroutefinder.com (that produced same-origin 404 tabs).
+  if(!/^[\w-]+(\.[a-z]{2,})(\.[\w-]+)*(\/|\?|#|$)/i.test(v))return null;
+  v='https://'+v;
+ }
+ try{
+  const u=new URL(v);
+  if(!['http:','https:'].includes(u.protocol))return null;
+  if(!u.hostname.includes('.'))return null;
+  if(u.origin===location.origin)return null; // external-source links only
+  return u.href;
+ }catch{return null}
+};
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n};
 async function fetchTable(table,query='select=*&limit=1000',options={}){const response=await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`,{headers:{apikey:SUPABASE_KEY},...options});if(!response.ok)throw new Error(`Database request failed (${response.status})`);return response.json()}
 function addCard(root,{badge,title,lines,link,linkText}){const c=el('article','listing'),main=el('div');if(badge)main.append(el('span','pill',badge));main.append(el('h3','',title||'Untitled listing'));for(const line of lines){if(!line)continue;if(typeof line==='string'){main.append(el('p','',line));continue}if(line.text)main.append(el('p',line.className||'',line.text))}c.append(main);const url=cleanURL(link);if(url){const a=el('a','visit',linkText||'Official website ↗');a.href=url;if(new URL(url).origin!==location.origin){a.target='_blank';a.rel='noopener noreferrer'}c.append(a)}root.append(c)}
